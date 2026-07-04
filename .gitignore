@@ -1,0 +1,6 @@
+# Claude Code 로컬 설정
+.claude/
+
+# OS 파일
+Thumbs.db
+.DS_Store
