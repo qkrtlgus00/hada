@@ -1,27 +1,116 @@
-/* 내 계정 관심 프로필 순위 v0.5.1 */
+/* 내 계정 관심 프로필 순위 v0.5.3 */
 
-#x-ranker-widget, #x-ranker-tweets-panel, #xr-stickers-layer {
-  --xr-bg: rgba(0, 0, 0, 0.7);
-  --xr-fg: #ffb6c1;
-  --xr-accent: #ffb6c1;
-  --xr-accent-bg: #ffb6c1;
-  --xr-bg-solid: #1a0a10;
-  --xr-border: rgba(255, 182, 193, 0.15);
-  --xr-border-dark: rgba(255, 182, 193, 0.3);
-  --xr-hover: rgba(255, 182, 193, 0.18);
-  --xr-secondary-bg: rgba(255, 182, 193, 0.08);
+/* 번들 글꼴: 둥근모꼴(DungGeunMo). 지금은 기본 글꼴이 아니지만, 테마에서 --xr-font를 덮어쓰면
+   다시 픽셀체로 되돌릴 수 있도록 남겨둔다. content_scripts CSS라 url은 확장 루트 기준. */
+@font-face {
+  font-family: "DungGeunMo";
+  src: url("fonts/DungGeunMo.ttf") format("truetype");
+  font-display: swap;
+}
+
+/* ── 디자인 토큰(기본값) ────────────────────────────────────────────
+   테마(.theme-*)가 덮어쓸 수 있다. 기존 테마는 이 기본값을 그대로 써서 외형이 변하지 않는다.
+   되돌리기: --xr-font 를 "DungGeunMo",... 로 바꾸면 픽셀 글꼴 복귀.                       */
+#x-ranker-widget, #x-ranker-tweets-panel, #xr-stickers-layer, #x-ranker-graph-panel,
+#xr-complete-modal, #xr-bg-adjust, #xr-restore-icon {
+  --xr-font: "Pretendard Variable","Pretendard","Malgun Gothic","Segoe UI",system-ui,sans-serif;
+  --xr-radius: 12px;
+  --xr-radius-sm: 8px;
+  --xr-shadow: 0 6px 20px rgba(0,0,0,0.18);
+  --xr-shadow-sm: 0 2px 8px rgba(0,0,0,0.10);
+  --xr-accent-2: var(--xr-accent);      /* 보조 강조(기본은 accent와 동일) */
+  --xr-danger: #f4457e;                 /* 경고/삭제 (기존 하드코딩 색) */
+  --xr-surface: var(--xr-bg-solid);     /* 카드 표면 */
+  --xr-muted: currentColor;             /* 보조 텍스트(기본은 본문색+opacity로 처리) */
+}
+
+/* 집계 완료 모달 */
+#xr-complete-modal {
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.35);
+  font-family: var(--xr-font);
+  /* 색은 .theme-* 클래스에서 받는다(showCompletionModal이 클래스를 붙임).
+     예전엔 여기서 핑크/다크를 하드코딩해 테마가 전혀 안 먹었다. */
+}
+#xr-complete-modal .xr-cm-box {
+  min-width: 260px; max-width: 380px;
+  background: var(--xr-bg-solid); color: var(--xr-fg);
+  border: 2px solid var(--xr-border); border-radius: 14px;
+  padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  backdrop-filter: blur(6px);
+}
+#xr-complete-modal .xr-cm-box.err { border-color: #e0a030; }
+#xr-complete-modal .xr-cm-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+#xr-complete-modal .xr-cm-msg { font-size: 12px; opacity: 0.95; margin-bottom: 10px; line-height: 1.4; }
+#xr-complete-modal .xr-cm-detail { border-top: 1px dashed var(--xr-border); padding-top: 8px; margin-bottom: 10px; }
+#xr-complete-modal .xr-cm-row { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; padding: 2px 0; }
+#xr-complete-modal .xr-cm-row span { opacity: 0.75; }
+#xr-complete-modal .xr-cm-row b { font-weight: 700; text-align: right; }
+#xr-complete-modal .xr-cm-hint { font-size: 10px; opacity: 0.8; margin-bottom: 10px; line-height: 1.4; }
+#xr-complete-modal .xr-cm-hint code { background: var(--xr-border); padding: 1px 4px; border-radius: 4px; }
+#xr-complete-modal .xr-cm-actions { display: flex; gap: 8px; }
+#xr-complete-modal .xr-cm-close, #xr-complete-modal .xr-cm-resume {
+  flex: 1; display: block; padding: 8px; cursor: pointer;
+  background: var(--xr-accent); color: var(--xr-bg-solid);
+  border: none; border-radius: 8px; font-weight: 700; font-size: 12px;
+}
+#xr-complete-modal .xr-cm-resume { background: transparent; color: var(--xr-accent); border: 1px solid var(--xr-accent); }
+
+/* 기본 색(테마 클래스가 없을 때/커스텀 초기값). 라이트 민도라 톤. */
+#x-ranker-widget, #x-ranker-tweets-panel, #xr-stickers-layer, #x-ranker-graph-panel,
+#xr-complete-modal, #xr-bg-adjust {
+  --xr-bg: rgba(241, 245, 244, 0.92);
+  --xr-fg: #2F3E46;
+  --xr-accent: #5E8B7E;
+  --xr-accent-bg: #5E8B7E;
+  --xr-bg-solid: #F1F5F4;
+  --xr-border: rgba(47, 62, 70, 0.10);
+  --xr-border-dark: rgba(47, 62, 70, 0.20);
+  --xr-hover: rgba(94, 139, 126, 0.12);
+  --xr-secondary-bg: rgba(94, 139, 126, 0.07);
 }
 
 /* 프리셋 테마 (accent-bg는 accent와 동일) */
-#x-ranker-widget.theme-dark,#x-ranker-tweets-panel.theme-dark{--xr-bg:rgba(0,0,0,0.7);--xr-fg:#ffb6c1;--xr-accent:#ffb6c1;--xr-accent-bg:#ffb6c1;--xr-bg-solid:#1a0a10;--xr-border:rgba(255,182,193,0.15);--xr-border-dark:rgba(255,182,193,0.3);--xr-hover:rgba(255,182,193,0.18);--xr-secondary-bg:rgba(255,182,193,0.08);}
-#x-ranker-widget.theme-light,#x-ranker-tweets-panel.theme-light{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#a8334c;--xr-accent:#a8334c;--xr-accent-bg:#a8334c;--xr-bg-solid:#fff;--xr-border:rgba(168,51,76,0.15);--xr-border-dark:rgba(168,51,76,0.3);--xr-hover:rgba(168,51,76,0.12);--xr-secondary-bg:rgba(168,51,76,0.07);}
-#x-ranker-widget.theme-red,#x-ranker-tweets-panel.theme-red{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#d14545;--xr-accent:#d14545;--xr-accent-bg:#d14545;--xr-bg-solid:#fff;--xr-border:rgba(209,69,69,0.15);--xr-border-dark:rgba(209,69,69,0.3);--xr-hover:rgba(209,69,69,0.12);--xr-secondary-bg:rgba(209,69,69,0.07);}
-#x-ranker-widget.theme-orange,#x-ranker-tweets-panel.theme-orange{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#d97a2b;--xr-accent:#d97a2b;--xr-accent-bg:#d97a2b;--xr-bg-solid:#fff;--xr-border:rgba(217,122,43,0.15);--xr-border-dark:rgba(217,122,43,0.3);--xr-hover:rgba(217,122,43,0.12);--xr-secondary-bg:rgba(217,122,43,0.07);}
-#x-ranker-widget.theme-blue,#x-ranker-tweets-panel.theme-blue{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#3e7cc4;--xr-accent:#3e7cc4;--xr-accent-bg:#3e7cc4;--xr-bg-solid:#fff;--xr-border:rgba(62,124,196,0.15);--xr-border-dark:rgba(62,124,196,0.3);--xr-hover:rgba(62,124,196,0.12);--xr-secondary-bg:rgba(62,124,196,0.07);}
-#x-ranker-widget.theme-yellow,#x-ranker-tweets-panel.theme-yellow{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#b8941b;--xr-accent:#b8941b;--xr-accent-bg:#b8941b;--xr-bg-solid:#fff;--xr-border:rgba(184,148,27,0.15);--xr-border-dark:rgba(184,148,27,0.3);--xr-hover:rgba(184,148,27,0.12);--xr-secondary-bg:rgba(184,148,27,0.07);}
-#x-ranker-widget.theme-green,#x-ranker-tweets-panel.theme-green{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#3f9956;--xr-accent:#3f9956;--xr-accent-bg:#3f9956;--xr-bg-solid:#fff;--xr-border:rgba(63,153,86,0.15);--xr-border-dark:rgba(63,153,86,0.3);--xr-hover:rgba(63,153,86,0.12);--xr-secondary-bg:rgba(63,153,86,0.07);}
-#x-ranker-widget.theme-sky,#x-ranker-tweets-panel.theme-sky{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#4aa0c9;--xr-accent:#4aa0c9;--xr-accent-bg:#4aa0c9;--xr-bg-solid:#fff;--xr-border:rgba(74,160,201,0.15);--xr-border-dark:rgba(74,160,201,0.3);--xr-hover:rgba(74,160,201,0.12);--xr-secondary-bg:rgba(74,160,201,0.07);}
-#x-ranker-widget.theme-purple,#x-ranker-tweets-panel.theme-purple{--xr-bg:rgba(255,255,255,0.7);--xr-fg:#8e57c4;--xr-accent:#8e57c4;--xr-accent-bg:#8e57c4;--xr-bg-solid:#fff;--xr-border:rgba(142,87,196,0.15);--xr-border-dark:rgba(142,87,196,0.3);--xr-hover:rgba(142,87,196,0.12);--xr-secondary-bg:rgba(142,87,196,0.07);}
+/* 라이트 / 다크 — 둘 다 민도라(세이지+오프화이트) 톤. 색상 7종·민도라는 삭제(라이트로 흡수). */
+#x-ranker-widget.theme-light,#x-ranker-tweets-panel.theme-light,#x-ranker-graph-panel.theme-light,#xr-complete-modal.theme-light,#xr-bg-adjust.theme-light{
+  --xr-bg:rgba(241,245,244,0.92);
+  --xr-fg:#2F3E46;
+  --xr-accent:#5E8B7E;
+  --xr-accent-bg:#5E8B7E;
+  --xr-accent-2:#6E9CC4;
+  --xr-danger:#C4788A;
+  --xr-bg-solid:#F1F5F4;
+  --xr-surface:#FFFFFF;
+  --xr-muted:#56676F;
+  --xr-border:rgba(47,62,70,0.10);
+  --xr-border-dark:rgba(47,62,70,0.20);
+  --xr-hover:rgba(94,139,126,0.12);
+  --xr-secondary-bg:rgba(94,139,126,0.07);
+  --xr-radius:16px;
+  --xr-radius-sm:10px;
+  --xr-shadow:0 10px 30px rgba(47,62,70,0.12);
+  --xr-shadow-sm:0 2px 10px rgba(47,62,70,0.07);
+}
+#x-ranker-widget.theme-dark,#x-ranker-tweets-panel.theme-dark,#x-ranker-graph-panel.theme-dark,#xr-complete-modal.theme-dark,#xr-bg-adjust.theme-dark{
+  --xr-bg:rgba(31,42,47,0.92);
+  --xr-fg:#E7EDEB;
+  --xr-accent:#7FB3A2;         /* 어두운 배경 대비 위해 세이지를 밝힘 */
+  --xr-accent-bg:#7FB3A2;
+  --xr-accent-2:#8FB8DC;
+  --xr-danger:#E39AAB;
+  --xr-bg-solid:#1F2A2F;
+  --xr-surface:#27343A;        /* 카드가 패널 위에 떠 보이게 배경보다 밝게 */
+  --xr-muted:#93A5AC;
+  --xr-border:rgba(231,237,235,0.10);
+  --xr-border-dark:rgba(231,237,235,0.20);
+  --xr-hover:rgba(127,179,162,0.16);
+  --xr-secondary-bg:rgba(127,179,162,0.12);
+  --xr-radius:16px;
+  --xr-radius-sm:10px;
+  --xr-shadow:0 10px 30px rgba(0,0,0,0.35);
+  --xr-shadow-sm:0 2px 10px rgba(0,0,0,0.25);
+}
 
 /* 위젯 */
 #x-ranker-widget {
@@ -33,11 +122,11 @@
   background: var(--xr-bg);
   background-size: cover; background-position: center;
   color: var(--xr-fg);
-  font-family: "DotGothic16","Galmuri11","Malgun Gothic",sans-serif;
+  font-family: var(--xr-font);
   font-size: 12px;
   border: none; outline: none;
-  border-radius: 14px;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+  border-radius: var(--xr-radius);
+  box-shadow: var(--xr-shadow);
   display: flex; flex-direction: column;
   overflow: hidden;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -545,9 +634,6 @@
 }
 .xr-item:hover { background: var(--xr-hover); border-color: var(--xr-border); }
 .xr-rank { width: 22px; text-align: center; font-weight: 700; font-size: 11px; opacity: 0.65; }
-.xr-item.rank-1 .xr-rank { color: #ffd700; opacity: 1; }
-.xr-item.rank-2 .xr-rank { color: #c0c0c0; opacity: 1; }
-.xr-item.rank-3 .xr-rank { color: #cd7f32; opacity: 1; }
 
 /* 아바타 - fallback 항상 렌더, 이미지가 위에 절대위치 */
 .xr-avatar-wrap {
@@ -705,7 +791,7 @@
   position: fixed; z-index: 99998;
   width: 250px; max-height: 60vh;
   background: var(--xr-bg); color: var(--xr-fg);
-  font-family: "DotGothic16","Galmuri11","Malgun Gothic",sans-serif;
+  font-family: var(--xr-font);
   font-size: 11px;
   border: none; border-radius: 12px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.18);
@@ -737,4 +823,424 @@
 }
 .xr-tp-list .xr-tp-text:hover { text-decoration: underline; }
 .xr-tp-list .xr-tp-stats { font-size: 9px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.xr-tp-list .xr-tp-warn { color: #e0a030; opacity: 1; font-weight: 700; cursor: help; margin-left: 4px; }
 .xr-tp-empty { padding: 20px 10px; text-align: center; font-size: 10px; opacity: 0.7; }
+.xr-tp-summary { padding: 5px 10px; font-size: 10px; font-weight: 700; border-bottom: 1px solid var(--xr-border); background: var(--xr-secondary-bg); }
+.xr-item.clickable { cursor: pointer; }
+.xr-item.clickable:hover { background: var(--xr-hover); border-radius: 8px; }
+
+/* 기간별 반응유형 4선 꺾은선 그래프 */
+.xr-graph-wrap {
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid var(--xr-border);
+  background: var(--xr-secondary-bg);
+}
+.xr-graph-title { font-size: 10px; font-weight: 700; opacity: 0.9; margin-bottom: 2px; }
+.xr-graph-svg { display: block; width: 100%; overflow: visible; }
+.xr-graph-empty { padding: 16px 6px; text-align: center; font-size: 10px; opacity: 0.6; }
+.xr-graph-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3px; }
+.xr-graph-lg { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; opacity: 0.9; }
+.xr-graph-lg i { width: 9px; height: 3px; border-radius: 2px; display: inline-block; }
+
+/* 그래프 패널(별도 창) — 큰 차트 1개 + 기간 버튼 + 종합 막대 */
+#x-ranker-graph-panel {
+  position: fixed; z-index: 99998;
+  width: 600px; height: 340px; min-width: 380px; min-height: 240px;
+  max-width: 95vw; max-height: 85vh;
+  background: var(--xr-bg); color: var(--xr-fg);
+  font-family: var(--xr-font);
+  font-size: 11px; border: none; border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+  display: flex; flex-direction: column; overflow: hidden;
+  backdrop-filter: blur(8px); accent-color: var(--xr-accent);
+  resize: both;                 /* 사용자 리사이즈 */
+}
+/* 배경 이미지 조절 큰 창(미리보기 드래그 + 줌 슬라이더) */
+#xr-bg-adjust {
+  position: fixed; z-index: 100000;
+  width: 240px; border-radius: 12px; overflow: hidden;
+  background: rgba(20,10,16,0.94); color: #ffe3ea;
+  font-family: var(--xr-font); font-size: 11px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+}
+.xr-bga-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 8px; font-weight: 700; cursor: move;
+  background: rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.xr-bga-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.xr-bga-preview {
+  width: 100%; height: 150px; border-radius: 8px; cursor: grab;
+  border: 1px solid rgba(255,255,255,0.2); background-color: #000;
+}
+.xr-bga-preview:active { cursor: grabbing; }
+.xr-bga-row { display: flex; align-items: center; gap: 8px; }
+.xr-bga-row input[type="range"] { flex: 1; accent-color: var(--xr-danger); }
+.xr-bga-row small { flex: 1; opacity: 0.75; font-size: 9px; }
+.xr-bga-val { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.xr-bga-btn {
+  font: inherit; font-size: 11px; font-weight: 700; line-height: 1;
+  padding: 5px 10px; cursor: pointer;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.08); color: inherit;
+}
+.xr-bga-btn:hover { background: rgba(255,255,255,0.18); }
+
+.xr-gp-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; background: var(--xr-secondary-bg);
+  border-bottom: 1px solid var(--xr-border);
+  cursor: move; font-weight: 700; font-size: 12px;
+}
+.xr-gp-htitle { flex: 0 0 auto; }
+.xr-gp-tabs { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.xr-gp-tab {
+  font: inherit; font-size: 10px; font-weight: 700;
+  padding: 2px 8px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--xr-border); background: transparent; color: var(--xr-fg); opacity: 0.7;
+}
+.xr-gp-tab.active { background: var(--xr-accent-bg); color: var(--xr-bg-solid); opacity: 1; }
+.xr-gp-body { flex: 1 1 auto; display: flex; gap: 8px; padding: 8px; overflow: auto; min-height: 0; }
+.xr-gp-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.xr-gp-side { flex: 0 0 140px; display: flex; flex-direction: column; }
+.xr-gp-chart {
+  border: 1px solid var(--xr-border); border-radius: 8px;
+  background: var(--xr-secondary-bg); padding: 4px 6px;
+}
+.xr-gp-big { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.xr-gp-big svg { flex: 1 1 auto; display: block; width: 100%; height: 100%; min-height: 180px; overflow: visible; }
+.xr-gp-side .xr-gp-chart { height: 100%; }
+.xr-gp-bar svg { display: block; width: 100%; height: 100%; min-height: 200px; overflow: visible; }
+.xr-gp-ctitle { font-size: 10px; font-weight: 700; opacity: 0.9; margin-bottom: 2px; }
+.xr-gp-band { cursor: crosshair; }
+#x-ranker-graph-panel svg circle { pointer-events: none; }
+#xr-gp-tip {
+  position: absolute; z-index: 5; display: none; pointer-events: none;
+  background: rgba(20,10,16,0.95); color: #ffe3ea;
+  border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
+  padding: 4px 8px; font-size: 10px; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   공통 형태 레이어 (Mindora UI 킷 기준) — 모든 테마에 적용
+   ⚠ 색은 전부 토큰(var(--xr-*))만 참조한다. 하드코딩 금지.
+      → 형태는 통일, 색은 테마별. 커스텀 테마도 자동으로 같은 형태를 얻는다.
+   ⚠ 마크업은 건드리지 않는다(기능 코드 회귀 0). 로고 마크는 가상요소.
+   ⚠ color-mix는 Chrome 111+. 그 앞줄에 평범한 폴백 선언을 둔다.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── 타이포 위계 ────────────────────────────────────────────────── */
+#x-ranker-widget { font-size: 12.5px; line-height: 1.5; letter-spacing: -0.01em; }
+#x-ranker-widget .xr-title { font-weight: 700; letter-spacing: -0.02em; }
+#x-ranker-widget .xr-section-title { font-weight: 700; letter-spacing: -0.01em; }
+#x-ranker-widget small { color: var(--xr-muted); font-size: 11px; }
+
+/* ── 헤더 로고 마크 (마크업 무변경) ─────────────────────────────── */
+#x-ranker-widget .xr-title::before {
+  content: "";
+  display: inline-block; vertical-align: -4px;
+  width: 20px; height: 20px; margin-right: 8px;
+  border-radius: 6px;
+  background: var(--xr-accent);
+  background:
+    radial-gradient(circle at 50% 62%, var(--xr-bg-solid) 0 2.2px, transparent 2.3px),
+    linear-gradient(160deg, color-mix(in srgb, var(--xr-accent) 82%, #fff), var(--xr-accent));
+  box-shadow: var(--xr-shadow-sm);
+}
+
+/* ── 버튼 3위계 ─────────────────────────────────────────────────── */
+#x-ranker-widget .xr-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;                 /* ghost 기본 */
+  color: var(--xr-accent);
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease, transform .06s ease, box-shadow .15s ease;
+}
+#x-ranker-widget .xr-btn:hover { background: var(--xr-hover); }
+#x-ranker-widget .xr-btn:active { transform: translateY(1px); }
+/* primary — 강조색 채움 */
+#x-ranker-widget .xr-btn-primary {
+  background: var(--xr-accent);
+  color: var(--xr-bg-solid);
+  box-shadow: var(--xr-shadow-sm);
+}
+#x-ranker-widget .xr-btn-primary:hover { background: color-mix(in srgb, var(--xr-accent) 88%, #000); }
+/* secondary — 위험/보조: 연한 danger 채움 + danger 글씨 */
+#x-ranker-widget .xr-btn-danger {
+  background: var(--xr-secondary-bg);
+  background: color-mix(in srgb, var(--xr-danger) 20%, transparent);
+  color: var(--xr-danger);
+}
+#x-ranker-widget .xr-btn-danger:hover { background: color-mix(in srgb, var(--xr-danger) 32%, transparent); }
+
+/* ── 원형 아이콘 버튼 ───────────────────────────────────────────── */
+#x-ranker-widget .xr-mini-btn {
+  width: 28px; height: 28px; padding: 0;
+  display: inline-grid; place-items: center;
+  border: none; border-radius: 999px;
+  background: transparent; color: var(--xr-muted);
+  transition: background .15s ease, color .15s ease;
+}
+#x-ranker-widget .xr-mini-btn:hover { background: var(--xr-hover); color: var(--xr-accent); }
+
+/* ── 탭 / 기간칩 : 알약 ─────────────────────────────────────────── */
+#x-ranker-widget .xr-tab,
+#x-ranker-widget .xr-period-btn {
+  padding: 6px 14px;
+  border-radius: 999px; border: 1px solid transparent;
+  background: transparent; color: var(--xr-muted); font-weight: 600;
+  transition: background .15s ease, color .15s ease;
+}
+#x-ranker-widget .xr-tab:hover,
+#x-ranker-widget .xr-period-btn:hover { background: var(--xr-hover); color: var(--xr-fg); }
+#x-ranker-widget .xr-tab.active,
+#x-ranker-widget .xr-period-btn.active {
+  background: var(--xr-accent); color: var(--xr-bg-solid); border-color: var(--xr-accent);
+  box-shadow: var(--xr-shadow-sm);
+}
+
+/* ── 랭킹 항목 : 카드 + 원형 번호 칩 ────────────────────────────── */
+#x-ranker-widget .xr-item {
+  background: var(--xr-surface);
+  border: 1px solid var(--xr-border);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  box-shadow: var(--xr-shadow-sm);
+  transition: transform .08s ease, box-shadow .15s ease;
+}
+#x-ranker-widget .xr-item:hover { transform: translateY(-1px); box-shadow: var(--xr-shadow); }
+#x-ranker-widget .xr-rank {
+  width: 20px; height: 20px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 999px;
+  background: var(--xr-secondary-bg); color: var(--xr-accent);
+  font-size: 10px; font-weight: 700; opacity: 1;
+}
+/* 금·은·동 하드코딩 대신 토큰 팔레트.
+   1위만 채움, 2·3위는 '틴트 배경 + 같은 색 글씨' — 연한 강조색(예: 민도라의 뮤트블루/더스티핑크)
+   위에 밝은 글씨를 얹으면 숫자가 안 보이던 문제를 피하면서 순위를 구분한다. */
+#x-ranker-widget .xr-item.rank-1 .xr-rank { background: var(--xr-accent); color: var(--xr-bg-solid); opacity: 1; }
+#x-ranker-widget .xr-item.rank-2 .xr-rank {
+  background: var(--xr-secondary-bg);
+  background: color-mix(in srgb, var(--xr-accent-2) 28%, transparent);
+  color: var(--xr-accent-2); opacity: 1;
+}
+#x-ranker-widget .xr-item.rank-3 .xr-rank {
+  background: var(--xr-secondary-bg);
+  background: color-mix(in srgb, var(--xr-danger) 28%, transparent);
+  color: var(--xr-danger); opacity: 1;
+}
+#x-ranker-widget .xr-item.rank-1 { border-left: 3px solid var(--xr-accent); }
+#x-ranker-widget .xr-item.rank-2 { border-left: 3px solid var(--xr-accent-2); }
+#x-ranker-widget .xr-item.rank-3 { border-left: 3px solid var(--xr-danger); }
+#x-ranker-widget .xr-score {
+  background: var(--xr-secondary-bg); color: var(--xr-accent);
+  border-radius: 999px; padding: 3px 10px; font-weight: 700;
+}
+#x-ranker-widget .xr-avatar,
+#x-ranker-widget .xr-avatar-fallback { border-radius: 999px; }
+
+/* ── 입력 / 텍스트영역 ──────────────────────────────────────────── */
+#x-ranker-widget .xr-settings input[type="text"],
+#x-ranker-widget .xr-settings input[type="number"],
+#x-ranker-widget textarea {
+  background: var(--xr-surface);
+  border: 1px solid var(--xr-border-dark);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: var(--xr-fg);
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+#x-ranker-widget .xr-settings input:focus,
+#x-ranker-widget textarea:focus {
+  border-color: var(--xr-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--xr-accent) 25%, transparent);
+}
+
+/* ── 설정 패널 : iOS형 토글 스위치 ──────────────────────────────── */
+#x-ranker-widget .xr-settings input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 36px !important; height: 20px; flex: none;
+  border: none; border-radius: 999px;
+  background: var(--xr-border-dark);
+  background: color-mix(in srgb, var(--xr-fg) 20%, transparent);
+  position: relative; cursor: pointer;
+  transition: background .18s ease;
+}
+#x-ranker-widget .xr-settings input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 999px;
+  background: var(--xr-bg-solid); box-shadow: var(--xr-shadow-sm);
+  transition: transform .18s ease;
+}
+#x-ranker-widget .xr-settings input[type="checkbox"]:checked { background: var(--xr-accent); }
+#x-ranker-widget .xr-settings input[type="checkbox"]:checked::after { transform: translateX(16px); }
+
+/* ── 할 일 목록 : 둥근 체크박스 ─────────────────────────────────── */
+#x-ranker-widget .xr-todo-list input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 16px; height: 16px; flex: none;
+  border: 1.5px solid var(--xr-border-dark);
+  border-radius: 5px; background: var(--xr-surface);
+  cursor: pointer; position: relative;
+  transition: background .15s ease, border-color .15s ease;
+}
+#x-ranker-widget .xr-todo-list input[type="checkbox"]:hover { border-color: var(--xr-accent); }
+#x-ranker-widget .xr-todo-list input[type="checkbox"]:checked {
+  background: var(--xr-accent); border-color: var(--xr-accent);
+}
+#x-ranker-widget .xr-todo-list input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; left: 4.5px; top: 1px;
+  width: 4px; height: 8px;
+  border: solid var(--xr-bg-solid); border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* ── 슬라이더 ───────────────────────────────────────────────────── */
+#x-ranker-widget input[type="range"] {
+  appearance: none; -webkit-appearance: none;
+  height: 4px; border-radius: 999px;
+  background: var(--xr-border-dark);
+  background: color-mix(in srgb, var(--xr-fg) 16%, transparent);
+}
+#x-ranker-widget input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px; border-radius: 999px;
+  background: var(--xr-accent); border: 2px solid var(--xr-bg-solid);
+  box-shadow: var(--xr-shadow-sm); cursor: pointer;
+}
+
+/* ── 배지 · 진행바 ──────────────────────────────────────────────── */
+#x-ranker-widget #xr-count-status {
+  display: inline-block;
+  background: var(--xr-secondary-bg); color: var(--xr-accent);
+  border-radius: 999px; padding: 3px 10px;
+  font-size: 10.5px; font-weight: 600;
+}
+#x-ranker-widget .xr-progress {
+  height: 6px; border-radius: 999px; overflow: hidden;
+  background: var(--xr-border-dark);
+  background: color-mix(in srgb, var(--xr-fg) 12%, transparent);
+}
+
+/* ── 섹션 표면 · 여백 ──────────────────────────────────────────── */
+#x-ranker-widget .xr-toolbar { gap: 8px; padding: 12px 14px; }
+#x-ranker-widget .xr-titlebar { padding: 12px 14px; }
+
+/* ══════════════════════════════════════════════════════════════════
+   프로스티드 글래스 — 밝은 유리 / 어두운 유리
+   라이트 = 밝은 유리, 다크 = 어두운 유리. 커스텀은 base-light/base-dark 클래스로 선택.
+   ══════════════════════════════════════════════════════════════════ */
+#x-ranker-widget.theme-light,
+#x-ranker-widget.theme-custom.base-light {
+  background: linear-gradient(160deg, rgba(247,250,249,0.94), rgba(224,233,231,0.90));
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
+  border: 1px solid rgba(255,255,255,0.60);
+  box-shadow: 0 12px 36px rgba(47,62,70,0.14), inset 0 1px 0 rgba(255,255,255,0.70);
+}
+#x-ranker-widget.theme-dark,
+#x-ranker-widget.theme-custom.base-dark {
+  background: linear-gradient(160deg, rgba(38,50,56,0.92), rgba(26,35,40,0.90));
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 12px 36px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+/* 커스텀은 사용자가 --xr-bg를 직접 정하므로, 유리 배경이 그 위를 덮지 않도록 그라디언트는 빼고
+   질감(blur/border/inset)만 준다. */
+#x-ranker-widget.theme-custom.base-light,
+#x-ranker-widget.theme-custom.base-dark { background: var(--xr-bg); }
+
+/* ══════════════════════════════════════════════════════════════════
+   Mindora 마감 디테일 (질감만) — 전 테마 공통, 색은 토큰. 마크업 무변경.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── A. 카드 마감 (킷 5번) ─────────────────────────────────────── */
+#x-ranker-widget .xr-item {
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--xr-fg) 8%, transparent),
+              0 4px 12px color-mix(in srgb, var(--xr-fg) 8%, transparent);
+  position: relative;
+  overflow: hidden;
+}
+#x-ranker-widget .xr-item:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--xr-accent) 30%, var(--xr-border));
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05), 0 8px 20px rgba(0,0,0,0.07);
+}
+/* 1~3위 좌측 라인 → 라운드 pill 바 (테두리 대신 ::before) */
+#x-ranker-widget .xr-item.rank-1,
+#x-ranker-widget .xr-item.rank-2,
+#x-ranker-widget .xr-item.rank-3 { border-left: 1px solid var(--xr-border); }
+#x-ranker-widget .xr-item.rank-1::before,
+#x-ranker-widget .xr-item.rank-2::before,
+#x-ranker-widget .xr-item.rank-3::before {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px;
+  width: 4px; border-radius: 0 4px 4px 0;
+}
+#x-ranker-widget .xr-item.rank-1::before { background: var(--xr-accent); }
+#x-ranker-widget .xr-item.rank-2::before { background: var(--xr-accent-2); }
+#x-ranker-widget .xr-item.rank-3::before { background: var(--xr-danger); }
+
+/* 아바타: 크게 + 링 + 그림자 (사진 썸네일 느낌).
+   wrap이 크기를 정하고 avatar/fallback은 inset:0으로 채운다 → wrap만 키우면 됨. */
+#x-ranker-widget .xr-avatar-wrap { width: 34px !important; height: 34px !important; }
+#x-ranker-widget .xr-avatar,
+#x-ranker-widget .xr-avatar-fallback {
+  border: 2px solid var(--xr-surface);
+  box-shadow: var(--xr-shadow-sm);
+  font-weight: 700;
+}
+
+/* ── B. 버튼 상태 (킷 1번) ─────────────────────────────────────── */
+#x-ranker-widget .xr-btn { letter-spacing: -0.01em; }
+#x-ranker-widget .xr-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--xr-accent) 40%, transparent);
+}
+#x-ranker-widget .xr-btn-primary:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--xr-accent) 35%, transparent);
+}
+#x-ranker-widget .xr-btn:disabled,
+#x-ranker-widget .xr-btn[disabled] { opacity: 0.45; cursor: default; transform: none; }
+
+/* ── C. 토글 스위치 크게 (킷 3번) ──────────────────────────────── */
+#x-ranker-widget .xr-settings input[type="checkbox"] {
+  width: 44px !important; height: 24px;
+  transition: background .2s cubic-bezier(.4,0,.2,1);
+}
+#x-ranker-widget .xr-settings input[type="checkbox"]::after {
+  top: 3px; left: 3px; width: 18px; height: 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.30), 0 1px 2px rgba(0,0,0,0.12);
+  transition: transform .2s cubic-bezier(.4,0,.2,1);
+}
+#x-ranker-widget .xr-settings input[type="checkbox"]:checked::after { transform: translateX(20px); }
+
+/* ── D. 섹션·타이포 리듬 ───────────────────────────────────────── */
+#x-ranker-widget .xr-section-toggle,
+#x-ranker-widget .xr-section-title { font-weight: 700; letter-spacing: -0.01em; }
+#x-ranker-widget .xr-handle,
+#x-ranker-widget #xr-count-status { color: var(--xr-muted); }
+
+/* ── E. 입력·칩 마감 ──────────────────────────────────────────── */
+#x-ranker-widget .xr-settings input::placeholder,
+#x-ranker-widget textarea::placeholder { color: var(--xr-muted); opacity: 0.8; }
+#x-ranker-widget #xr-count-status { line-height: 1.6; }
+
+/* ── F. 미니멀 스크롤바 ───────────────────────────────────────── */
+#x-ranker-widget .xr-body::-webkit-scrollbar { width: 6px; height: 6px; }
+#x-ranker-widget .xr-body::-webkit-scrollbar-track { background: transparent; }
+#x-ranker-widget .xr-body::-webkit-scrollbar-thumb {
+  background: var(--xr-border-dark); border-radius: 999px;
+}
+#x-ranker-widget .xr-body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--xr-accent) 45%, transparent);
+}
